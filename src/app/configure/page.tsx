@@ -9,7 +9,9 @@ import { Modal } from '@/components/ui/Modal';
 import { apiGet, apiPost } from '@/lib/api';
 import type { Plan } from '@/lib/types';
 import { getPlanHoverText } from '@/lib/planHoverText';
+import { cpuLabel, isCustomPlan, ramLabel, storageLabel } from '@/lib/planSpec';
 import { useAuthStore } from '@/store/authStore';
+import { useToastStore } from '@/store/toastStore';
 
 const regions = [
   'East US','West US','Australia East','North Europe','West Europe','UK South','South Africa North','Central India','East Asia','Japan East','Korea Central','Canada Central','France Central','Qatar Central','Norway East','Switzerland North','Brazil South','New York','San Francisco','Atlanta','Richmond','Toronto','London','Frankfurt','Amsterdam','Singapore','Bangalore','Sydney',
@@ -22,6 +24,7 @@ const bedrockTickDistanceOptions = Array.from({ length: 9 }, (_, i) => i + 4);
 export default function ConfigurePage() {
   const router = useRouter();
   const { user, loading: authLoading, hydrate } = useAuthStore();
+  const pushToast = useToastStore((state) => state.pushToast);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [selectedPlanId, setSelectedPlanId] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -75,8 +78,24 @@ export default function ConfigurePage() {
     }
     if (!selectedPlan) return;
     const trimmedServerName = form.serverName.trim();
-    if (trimmedServerName.length < 2) return setError('Server name must be at least 2 characters.');
-    if (!form.acceptedLegalTerms) return setError('You must accept Terms, Policies, and Refund Terms before purchase.');
+    if (trimmedServerName.length < 2) {
+      const message = 'Server name must be at least 2 characters.';
+      setError(message);
+      pushToast(message, 'error');
+      return;
+    }
+    if (!form.acceptedLegalTerms) {
+      const message = 'You must accept Terms, Policies, and Refund Terms before purchase.';
+      setError(message);
+      pushToast(message, 'error');
+      return;
+    }
+    if (selectedPlan && isCustomPlan(selectedPlan) && !form.notes.trim()) {
+      const message = 'This plan has custom specs. Please add details in Notes.';
+      setError(message);
+      pushToast(message, 'error');
+      return;
+    }
 
     setSubmitting(true);
     setError('');
@@ -97,6 +116,7 @@ export default function ConfigurePage() {
         setShowSoldOut(true);
       }
       setError(message);
+      pushToast(message, 'error');
     } finally {
       setSubmitting(false);
     }
@@ -109,8 +129,11 @@ export default function ConfigurePage() {
       setShowNotifySaved(true);
       setLatecomerEmail('');
       setShowSoldOut(false);
+      pushToast('You will be notified when slots open.', 'success');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save email');
+      const message = err instanceof Error ? err.message : 'Could not save email';
+      setError(message);
+      pushToast(message, 'error');
     }
   }
 
@@ -155,12 +178,13 @@ export default function ConfigurePage() {
           <div className="mt-4 rounded-lg border border-gray-300 bg-white p-4 text-sm" title={getPlanHoverText(selectedPlan.name)}>
             <p className="font-semibold text-black">{selectedPlan.name}</p>
             <ul className="mt-1 list-disc pl-5 text-black">
-              <li>{selectedPlan.cpu} vCPU</li>
-              <li>{selectedPlan.ram} GB RAM</li>
-              <li>{selectedPlan.storage} GB Storage</li>
+              <li>{cpuLabel(selectedPlan)}</li>
+              <li>{ramLabel(selectedPlan)}</li>
+              <li>{storageLabel(selectedPlan)}</li>
               <li>{selectedPlan.provider}</li>
             </ul>
             <p className="mt-2 text-lg font-bold text-black">{selectedPlan.currency || 'PKR'} {selectedPlan.price}/month</p>
+            {isCustomPlan(selectedPlan) ? <p className="mt-2 text-xs font-semibold text-black">Custom plan: Notes are required with full details.</p> : null}
           </div>
         ) : null}
 

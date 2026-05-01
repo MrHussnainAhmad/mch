@@ -65,6 +65,10 @@ router.post('/', requireAuth, async (req, res, next) => {
     const data = schema.parse(req.body);
     const plan = await Plan.findById(data.planId).lean();
     if (!plan) return res.status(404).json({ message: 'Plan not found' });
+    const hasCustomSpec = Number(plan.cpu) === 0 || Number(plan.ram) === 0 || Number(plan.storage) === 0;
+    if (hasCustomSpec && !data.notes.trim()) {
+      return res.status(400).json({ message: 'This plan has custom specs. Please add details in Notes.' });
+    }
     const originalAmount = Number(plan.price);
     const discountAmount = 0;
     const finalAmount = originalAmount;

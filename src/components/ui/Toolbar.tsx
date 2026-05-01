@@ -26,6 +26,11 @@ export function Toolbar() {
         </Link>
 
         <div className="flex flex-wrap items-center justify-end gap-2 text-sm">
+          {loading ? null : user?.role === 'admin' ? (
+            <Link href="/plans" className="nav-chip">
+              Plans
+            </Link>
+          ) : null}
           {loading ? null : user ? (
             <>
               {user.role === 'admin' ? (

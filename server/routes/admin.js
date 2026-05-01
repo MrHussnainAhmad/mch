@@ -7,6 +7,7 @@ const AppSetting = require('../models/AppSetting');
 const Latecomer = require('../models/Latecomer');
 const CouponPoster = require('../models/CouponPoster');
 const Coupon = require('../models/Coupon');
+const Plan = require('../models/Plan');
 const { requireAuth, requireAdmin } = require('../middleware/auth');
 const { clientUrl } = require('../config/env');
 const { computeExpiry } = require('../utils/expiry');
@@ -19,6 +20,118 @@ router.use(requireAuth, requireAdmin);
 const MAX_LATECOMER_EMAILS_PER_BATCH = 200;
 const MAX_POSTER_SIZE_BYTES = 3 * 1024 * 1024;
 const MAX_POSTERS = 2;
+
+router.get('/plans', async (req, res, next) => {
+  try {
+    const plans = await Plan.find({}).sort({ active: -1, price: 1, createdAt: -1 }).lean();
+    res.json({ plans });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/plans', async (req, res, next) => {
+  try {
+    const payload = {
+      name: String(req.body?.name || '').trim(),
+      type: String(req.body?.type || 'standard').trim(),
+      provider: String(req.body?.provider || 'Azure').trim(),
+      cpu: Number(req.body?.cpu),
+      ram: Number(req.body?.ram),
+      storage: Number(req.body?.storage),
+      price: Number(req.body?.price),
+      currency: String(req.body?.currency || 'USD').trim().toUpperCase(),
+      lemonVariantId: String(req.body?.lemonVariantId || '').trim(),
+      features: Array.isArray(req.body?.features) ? req.body.features.map((item) => String(item).trim()).filter(Boolean) : [],
+      active: req.body?.active !== false,
+    };
+
+    if (!payload.name) return res.status(400).json({ message: 'Plan name is required' });
+    if (!['standard', 'premium'].includes(payload.type)) return res.status(400).json({ message: 'Type must be standard or premium' });
+    if (!['Azure', 'DigitalOcean'].includes(payload.provider)) return res.status(400).json({ message: 'Provider must be Azure or DigitalOcean' });
+    if (!Number.isFinite(payload.cpu) || payload.cpu < 0) return res.status(400).json({ message: 'CPU must be 0 or greater' });
+    if (!Number.isFinite(payload.ram) || payload.ram < 0) return res.status(400).json({ message: 'RAM must be 0 or greater' });
+    if (!Number.isFinite(payload.storage) || payload.storage < 0) return res.status(400).json({ message: 'Storage must be 0 or greater' });
+    if (!Number.isFinite(payload.price) || payload.price <= 0) return res.status(400).json({ message: 'Price must be greater than 0' });
+    if (!payload.lemonVariantId) return res.status(400).json({ message: 'lemonVariantId is required' });
+
+    const plan = await Plan.create(payload);
+    res.status(201).json({ plan });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.patch('/plans/:id', async (req, res, next) => {
+  try {
+    const current = await Plan.findById(req.params.id).lean();
+    if (!current) return res.status(404).json({ message: 'Plan not found' });
+
+    const updates = {};
+    const fields = ['name', 'type', 'provider', 'currency', 'lemonVariantId'];
+    for (const key of fields) {
+      if (key in req.body) updates[key] = String(req.body[key]).trim();
+    }
+    const nonNegativeFields = ['cpu', 'ram', 'storage'];
+    for (const key of nonNegativeFields) {
+      if (key in req.body) {
+        const value = Number(req.body[key]);
+        if (!Number.isFinite(value) || value < 0) return res.status(400).json({ message: `${key} must be 0 or greater` });
+        updates[key] = value;
+      }
+    }
+    if ('price' in req.body) {
+      const value = Number(req.body.price);
+      if (!Number.isFinite(value) || value <= 0) return res.status(400).json({ message: 'price must be greater than 0' });
+      updates.price = value;
+    }
+    if ('active' in req.body) updates.active = Boolean(req.body.active);
+    if ('features' in req.body) {
+      updates.features = Array.isArray(req.body.features) ? req.body.features.map((item) => String(item).trim()).filter(Boolean) : [];
+    }
+
+    if ('type' in updates && !['standard', 'premium'].includes(updates.type)) {
+      return res.status(400).json({ message: 'Type must be standard or premium' });
+    }
+    if ('provider' in updates && !['Azure', 'DigitalOcean'].includes(updates.provider)) {
+      return res.status(400).json({ message: 'Provider must be Azure or DigitalOcean' });
+    }
+    if ('lemonVariantId' in updates && !updates.lemonVariantId) {
+      return res.status(400).json({ message: 'lemonVariantId cannot be empty' });
+    }
+
+    const nonActiveFields = Object.keys(updates).filter((key) => key !== 'active');
+    if (current.active && nonActiveFields.length > 0) {
+      return res.status(400).json({ message: 'Deactivate plan before editing details' });
+    }
+
+    const plan = await Plan.findByIdAndUpdate(req.params.id, { $set: updates }, { returnDocument: 'after' }).lean();
+    res.json({ plan });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete('/plans/:id', async (req, res, next) => {
+  try {
+    const [serverCount, orderCount] = await Promise.all([
+      Server.countDocuments({ planId: req.params.id }),
+      Order.countDocuments({ planId: req.params.id }),
+    ]);
+
+    if (serverCount > 0 || orderCount > 0) {
+      return res.status(409).json({
+        message: 'Cannot delete plan linked to existing orders/servers. Deactivate and edit instead.',
+      });
+    }
+
+    const result = await Plan.deleteOne({ _id: req.params.id });
+    if (!result.deletedCount) return res.status(404).json({ message: 'Plan not found' });
+    res.json({ success: true });
+  } catch (error) {
+    next(error);
+  }
+});
 
 router.get('/coupons', async (req, res, next) => {
   try {

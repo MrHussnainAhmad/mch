@@ -12,6 +12,7 @@ import { PixelButton } from '@/components/ui/PixelButton';
 import { Modal } from '@/components/ui/Modal';
 import { apiGet, apiPost } from '@/lib/api';
 import { getPlanHoverText } from '@/lib/planHoverText';
+import { cpuLabel, ramLabel, storageLabel } from '@/lib/planSpec';
 import type { CouponPoster, HostedServer, Payment, Plan } from '@/lib/types';
 import { useAuthStore } from '@/store/authStore';
 import { useRouter } from 'next/navigation';
@@ -64,7 +65,9 @@ export default function DashboardPage() {
     const socket = io(process.env.NEXT_PUBLIC_API_ORIGIN || 'http://localhost:4000', { withCredentials: true });
     socket.on('status:updated', () => load().catch(console.error));
     socket.on('payment:updated', () => load().catch(console.error));
-    return () => socket.disconnect();
+    return () => {
+      socket.disconnect();
+    };
   }, [loading, user, router]);
 
   const metrics = useMemo(() => {
@@ -144,9 +147,9 @@ export default function DashboardPage() {
               <p className="font-semibold text-black">{plan.name}</p>
               <p className="mt-1 text-sm text-black">{plan.provider}</p>
               <ul className="mt-1 list-disc pl-5 text-sm text-black">
-                <li>{plan.cpu} vCPU</li>
-                <li>{plan.ram} GB RAM</li>
-                <li>{plan.storage} GB Storage</li>
+                <li>{cpuLabel(plan)}</li>
+                <li>{ramLabel(plan)}</li>
+                <li>{storageLabel(plan)}</li>
               </ul>
               <p className="mt-2 text-lg font-bold text-black">{plan.currency || 'PKR'} {plan.price}/month</p>
               <div className="mt-3">

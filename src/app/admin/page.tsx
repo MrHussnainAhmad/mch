@@ -105,7 +105,9 @@ export default function AdminPage() {
     const socket = io(process.env.NEXT_PUBLIC_API_ORIGIN || 'http://localhost:4000', { withCredentials: true });
     socket.on('status:updated', () => load().catch(console.error));
     socket.on('payment:updated', () => load().catch(console.error));
-    return () => socket.disconnect();
+    return () => {
+      socket.disconnect();
+    };
   }, [loading, user, router, load]);
 
   const counts = useMemo(() => {

@@ -8,12 +8,14 @@ import { PixelButton } from '@/components/ui/PixelButton';
 import { apiPost } from '@/lib/api';
 import type { User } from '@/lib/types';
 import { useAuthStore } from '@/store/authStore';
+import { useToastStore } from '@/store/toastStore';
 
 type Mode = 'login' | 'signup';
 
 export default function AuthPage() {
   const router = useRouter();
   const setUser = useAuthStore((state) => state.setUser);
+  const pushToast = useToastStore((state) => state.pushToast);
   const [mode, setMode] = useState<Mode>('login');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -29,14 +31,18 @@ export default function AuthPage() {
       let authResponse: { user: User };
       if (mode === 'signup') {
         authResponse = await apiPost<{ user: User }>('/auth/signup', form);
+        pushToast('Account created successfully.', 'success');
       } else {
         authResponse = await apiPost<{ user: User }>('/auth/login', { email: form.email, password: form.password });
+        pushToast('Logged in successfully.', 'success');
       }
       setUser(authResponse.user);
       router.push('/dashboard');
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Authentication failed');
+      const message = e instanceof Error ? e.message : 'Authentication failed';
+      setError(message);
+      pushToast(message, 'error');
     } finally {
       setLoading(false);
     }

@@ -9,6 +9,7 @@ import { BlockPanel } from '@/components/ui/BlockPanel';
 import { PixelButton } from '@/components/ui/PixelButton';
 import type { Plan } from '@/lib/types';
 import { getPlanHoverText } from '@/lib/planHoverText';
+import { cpuLabel, ramLabel, storageLabel } from '@/lib/planSpec';
 
 export const metadata: Metadata = {
   title: 'Minecraft Server Hosting | Minecraft Host',
@@ -84,9 +85,9 @@ export default async function Home() {
                 <div>
                   <p className="font-semibold text-black">{plan.name}</p>
                   <ul className="mt-1 list-disc pl-5 text-sm text-black">
-                    <li>{plan.cpu} vCPU</li>
-                    <li>{plan.ram} GB RAM</li>
-                    <li>{plan.storage} GB Storage</li>
+                    <li>{cpuLabel(plan)}</li>
+                    <li>{ramLabel(plan)}</li>
+                    <li>{storageLabel(plan)}</li>
                     <li>{plan.provider}</li>
                   </ul>
                 </div>
