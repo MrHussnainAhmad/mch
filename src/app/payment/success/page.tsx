@@ -11,7 +11,7 @@ function PaymentSuccessContent() {
   const [status, setStatus] = useState('Waiting for verified Lemon webhook confirmation...');
 
   useEffect(() => {
-    const orderId = search.get('orderId');
+    const orderId = search?.get('orderId');
     setStatus(
       orderId
         ? 'Payment recorded. Your server will only activate after a verified Lemon webhook is received.'

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 export function SiteFooter() {
-  const pathname = usePathname();
+  const pathname = usePathname() || '';
   const hiddenRoutes = ['/admin', '/auth', '/profile', '/payment/success', '/coupncreation'];
   const shouldHide = hiddenRoutes.some((route) => pathname === route || pathname.startsWith(`${route}/`));
 

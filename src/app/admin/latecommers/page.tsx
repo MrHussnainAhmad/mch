@@ -59,7 +59,7 @@ export default function AdminLatecommersPage() {
   async function deleteLatecomer(id: string) {
     setBusy(true);
     try {
-      await fetch(`/backend-api/admin/latecomers/${id}`, { method: 'DELETE', credentials: 'include' });
+      await fetch(`/api/admin/latecomers/${id}`, { method: 'DELETE', credentials: 'include' });
       await load();
     } finally {
       setBusy(false);

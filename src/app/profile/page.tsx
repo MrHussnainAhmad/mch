@@ -44,7 +44,7 @@ export default function ProfilePage() {
     setBusy(true);
     setError('');
     try {
-      const response = await fetch('/backend-api/auth/delete-account', {
+      const response = await fetch('/api/auth/delete-account', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
